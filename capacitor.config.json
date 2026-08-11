@@ -1,0 +1,6 @@
+{
+  "appId": "com.blueprince.puzzle",
+  "appName": "Malikane: Oda Bulmacası",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}

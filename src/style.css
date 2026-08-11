@@ -1,0 +1,221 @@
+:root {
+  color-scheme: dark;
+  --bg: #14141f;
+  --panel: #1e1e2e;
+  --accent: #f4a261;
+  --gold: #d4af37;
+  --text: #e8e8f0;
+  --muted: #9a9ab0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: env(safe-area-inset-top, 12px) 12px calc(env(safe-area-inset-bottom, 12px) + 12px);
+  gap: 10px;
+}
+
+#hud {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-best {
+  color: var(--gold);
+}
+
+#game-container {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  justify-content: center;
+}
+
+#game-container canvas {
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+#hint {
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 18px;
+  text-align: center;
+  margin: 0;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#draft-overlay,
+#end-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 16, 0.75);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 10;
+}
+
+#end-overlay {
+  align-items: center;
+}
+
+#draft-panel,
+#end-panel {
+  width: 100%;
+  max-width: 460px;
+  background: var(--panel);
+  border-radius: 18px 18px 0 0;
+  padding: 18px 16px calc(env(safe-area-inset-bottom, 16px) + 16px);
+}
+
+#end-panel {
+  border-radius: 18px;
+  text-align: center;
+}
+
+#draft-panel h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+  text-align: center;
+}
+
+#draft-cards {
+  display: flex;
+  gap: 10px;
+}
+
+.draft-card {
+  flex: 1;
+  background: #26263a;
+  border: 2px solid #34344a;
+  border-radius: 12px;
+  color: var(--text);
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: inherit;
+}
+
+.draft-card:not(.disabled):active {
+  border-color: var(--accent);
+  transform: scale(0.97);
+}
+
+.draft-card.disabled {
+  opacity: 0.45;
+}
+
+.card-emoji {
+  font-size: 28px;
+}
+
+.card-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.card-desc {
+  font-size: 10.5px;
+  color: var(--muted);
+  text-align: center;
+  min-height: 30px;
+}
+
+.card-numbers {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.card-numbers .cost {
+  color: #e76f51;
+}
+
+.card-numbers .reward {
+  color: #8ecae6;
+}
+
+.locked {
+  font-size: 10px;
+  color: var(--gold);
+}
+
+#draft-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  gap: 8px;
+}
+
+#draft-actions button {
+  flex: 1;
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  background: #34344a;
+  color: var(--text);
+  font-size: 13px;
+}
+
+#draft-reroll:disabled {
+  opacity: 0.4;
+}
+
+#end-panel h2 {
+  margin: 0 0 8px;
+}
+
+#end-panel p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+
+#end-restart {
+  padding: 12px 24px;
+  border-radius: 10px;
+  border: none;
+  background: var(--accent);
+  color: #1a1a1a;
+  font-weight: 600;
+  font-size: 15px;
+}
