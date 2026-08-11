@@ -5,15 +5,24 @@ esinlenen, mobil tarayıcıda oynanan bir grid bulmaca oyunu prototipi.
 
 ## Oynanış
 
-- Her gün, malikanenin girişinden (🏛️) başlarsın.
-- Boş ama mevcut bir odaya komşu olan hücrelere dokunarak genişleyebilirsin.
-- Genişlediğinde 3 rastgele oda kartından birini seçersin (Koridor, Kasa,
-  Çıkmaz Sokak, Gizli Geçit, Kemer Odası...).
-- Her oda bir **adım** (👣) maliyeti ve kendine özgü ödül/maliyetler
-  (anahtar 🔑, mücevher 💎) taşır.
+Blue Prince'in tek dev malikanesi yerine, her biri kendi temasına ve
+paletine sahip **kısa, bağımsız haritalar** var (Kayıp Orman → Buz
+Mağarası → Gölge Şatosu), sırayla açılıyor. Görünüm Hades'teki gibi
+açılı değil, eski Pokémon/Zelda oyunlarındaki gibi düz yukarıdan.
+
+- Seçtiğin haritanın girişinden başlarsın; boş ama mevcut bir odaya
+  komşu hücrelere dokunarak genişlersin.
+- Genişlediğinde 3 rastgele oda kartından birini seçersin (Koridor,
+  Kasa, Çıkmaz Sokak, Gizli Geçit, Kemer Odası...).
+- Her odanın bir **adım** (👣) maliyeti ve kendine özgü ödül/maliyetleri
+  (anahtar 🔑, mücevher 💎) var.
 - Amaç, adımların bitmeden en üst sıradaki **Kemer Odası**'na (👑)
-  ulaşmak. Adımların biterse gün sona erer ve yeniden başlayabilirsin
-  (roguelike döngü). En iyi keşif sayın kaydedilir.
+  ulaşmak. Başarısız olursan aynı haritayı **tekrar deneyebilirsin**
+  (roguelike döngü); bir haritayı tamamlamak bir sonrakini açar. Her
+  haritanın en iyi skoru ve tamamlanma durumu kaydedilir.
+- Her harita Blue Prince'in tüm oyunu kaplayan malikanesinden çok daha
+  kısa ve kolay olacak şekilde tasarlandı (5-6 satırlık grid, cömert
+  adım bütçesi).
 
 ## Geliştirme
 
@@ -45,8 +54,14 @@ eder, `npm run build` sonrası `npx cap sync` ile native projeye kopyalanır.
 
 ## Sonraki adımlar için fikirler
 
+- Yeni temalı haritalar eklemek (`src/game/maps.ts`e yeni bir `MapDef`)
+- Haritaya özgü oda havuzları (şu an tüm haritalar aynı oda mekaniklerini,
+  farklı bir paletle kullanıyor)
 - Çok hücreli (2x1, L şekilli) oda geometrileri
 - Kapı yönü kısıtlamaları (her oda her yöne açılmasın)
-- Mücevirle satın alınabilen kalıcı yükseltmeler (meta-progression)
+- Mücevherle satın alınabilen kalıcı yükseltmeler (meta-progression)
 - Ses efektleri ve geçiş animasyonları
 - Gerçek Capacitor paketleme ve mağaza derlemeleri
+- Gerçek illüstrasyon/piksel-art varlıkları (şu an tüm görseller kodla
+  üretilen vektörel şekiller; bir sanatçı veya görsel üretim aracıyla
+  Hades kalitesinde elle çizilmiş bir görünüme geçilebilir)
