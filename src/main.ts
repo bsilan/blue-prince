@@ -1,21 +1,31 @@
 import Phaser from 'phaser';
 import './style.css';
-import { GameState, START_STEPS } from './game/GameState';
-import { GameScene } from './game/scenes/GameScene';
-
-const state = new GameState();
+import { GameState } from './game/GameState';
+import { GameScene, GAME_W, GAME_H } from './game/scenes/GameScene';
+import { MAPS, type MapDef } from './game/maps';
+import { isMapUnlocked, getMapProgress } from './game/progress';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
-  <div id="hud">
-    <div class="hud-item"><span class="hud-icon">🗓️</span><span id="hud-day">Gün 1</span></div>
-    <div class="hud-item"><span class="hud-icon">👣</span><span id="hud-steps">${START_STEPS}</span></div>
-    <div class="hud-item"><span class="hud-icon">🔑</span><span id="hud-keys">0</span></div>
-    <div class="hud-item"><span class="hud-icon">💎</span><span id="hud-gems">0</span></div>
-    <div class="hud-item hud-best"><span class="hud-icon">🏆</span><span id="hud-best">0</span></div>
+  <div id="screen-select" class="screen">
+    <header id="select-header">
+      <h1>Malikane</h1>
+      <p>Bir harita seç ve odaları keşfetmeye başla.</p>
+    </header>
+    <div id="map-list"></div>
   </div>
-  <div id="game-container"></div>
-  <p id="hint">Genişleyebileceğin bir hücreye dokun ve bir oda seç.</p>
+
+  <div id="screen-game" class="screen hidden">
+    <div id="hud">
+      <button id="back-to-maps" class="hud-back">←</button>
+      <div class="hud-item"><span class="hud-icon">🔁</span><span id="hud-attempt">1</span></div>
+      <div class="hud-item"><span class="hud-icon">👣</span><span id="hud-steps">0</span></div>
+      <div class="hud-item"><span class="hud-icon">🔑</span><span id="hud-keys">0</span></div>
+      <div class="hud-item"><span class="hud-icon">💎</span><span id="hud-gems">0</span></div>
+    </div>
+    <div id="game-container"></div>
+    <p id="hint"></p>
+  </div>
 
   <div id="draft-overlay" class="hidden">
     <div id="draft-panel">
@@ -32,29 +42,24 @@ app.innerHTML = `
     <div id="end-panel">
       <h2 id="end-title"></h2>
       <p id="end-stats"></p>
-      <button id="end-restart">Yeni Gün Başlat</button>
+      <div id="end-actions">
+        <button id="end-retry">Tekrar Dene</button>
+        <button id="end-next" class="hidden">Sonraki Harita</button>
+        <button id="end-maps">Haritalar</button>
+      </div>
     </div>
   </div>
 `;
 
-const game = new Phaser.Game({
-  type: Phaser.AUTO,
-  parent: 'game-container',
-  width: 5 * 64 + 4 * 6,
-  height: 6 * 64 + 5 * 6 + 40,
-  backgroundColor: '#14141f',
-  scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-  },
-});
-game.scene.add('GameScene', GameScene, true, { state });
+const screenSelect = document.querySelector<HTMLDivElement>('#screen-select')!;
+const screenGame = document.querySelector<HTMLDivElement>('#screen-game')!;
+const mapList = document.querySelector<HTMLDivElement>('#map-list')!;
+const backToMaps = document.querySelector<HTMLButtonElement>('#back-to-maps')!;
 
-const hudDay = document.querySelector<HTMLSpanElement>('#hud-day')!;
+const hudAttempt = document.querySelector<HTMLSpanElement>('#hud-attempt')!;
 const hudSteps = document.querySelector<HTMLSpanElement>('#hud-steps')!;
 const hudKeys = document.querySelector<HTMLSpanElement>('#hud-keys')!;
 const hudGems = document.querySelector<HTMLSpanElement>('#hud-gems')!;
-const hudBest = document.querySelector<HTMLSpanElement>('#hud-best')!;
 const hint = document.querySelector<HTMLParagraphElement>('#hint')!;
 
 const draftOverlay = document.querySelector<HTMLDivElement>('#draft-overlay')!;
@@ -65,11 +70,82 @@ const draftCancel = document.querySelector<HTMLButtonElement>('#draft-cancel')!;
 const endOverlay = document.querySelector<HTMLDivElement>('#end-overlay')!;
 const endTitle = document.querySelector<HTMLHeadingElement>('#end-title')!;
 const endStats = document.querySelector<HTMLParagraphElement>('#end-stats')!;
-const endRestart = document.querySelector<HTMLButtonElement>('#end-restart')!;
+const endRetry = document.querySelector<HTMLButtonElement>('#end-retry')!;
+const endNext = document.querySelector<HTMLButtonElement>('#end-next')!;
+const endMaps = document.querySelector<HTMLButtonElement>('#end-maps')!;
 
-draftReroll.addEventListener('click', () => state.rerollDraft());
-draftCancel.addEventListener('click', () => state.cancelDraft());
-endRestart.addEventListener('click', () => state.startNewDay());
+let game: Phaser.Game | null = null;
+let state: GameState | null = null;
+
+function renderMapList() {
+  mapList.innerHTML = '';
+  MAPS.forEach((map) => {
+    const unlocked = isMapUnlocked(map.id);
+    const progress = getMapProgress(map.id);
+    const card = document.createElement('button');
+    card.className = 'map-card' + (unlocked ? '' : ' locked');
+    card.disabled = !unlocked;
+    card.style.setProperty('--map-accent', map.theme.accentCss);
+    card.innerHTML = `
+      <div class="map-icon">${unlocked ? map.icon : '🔒'}</div>
+      <div class="map-info">
+        <div class="map-name">${map.name}</div>
+        <div class="map-subtitle">${unlocked ? map.subtitle : 'Önceki haritayı tamamla'}</div>
+        ${progress.bestRooms > 0 ? `<div class="map-best">En iyi: ${progress.bestRooms} oda${progress.completed ? ' · Tamamlandı ✓' : ''}</div>` : ''}
+      </div>
+    `;
+    if (unlocked) card.addEventListener('click', () => startMap(map));
+    mapList.appendChild(card);
+  });
+}
+
+function showSelectScreen() {
+  screenGame.classList.add('hidden');
+  screenSelect.classList.remove('hidden');
+  document.documentElement.style.setProperty('--accent', '#f4a261');
+  renderMapList();
+}
+
+function startMap(map: MapDef) {
+  state = new GameState(map);
+  document.documentElement.style.setProperty('--accent', map.theme.accentCss);
+
+  screenSelect.classList.add('hidden');
+  screenGame.classList.remove('hidden');
+
+  if (game) {
+    if (game.scene.getScene('GameScene')) game.scene.remove('GameScene');
+    game.scale.refresh();
+  } else {
+    game = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: 'game-container',
+      width: GAME_W,
+      height: GAME_H,
+      backgroundColor: '#14141f',
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+      },
+    });
+  }
+  game.scene.add('GameScene', GameScene, true, { state });
+
+  state.on('changed', render);
+  render();
+}
+
+backToMaps.addEventListener('click', showSelectScreen);
+draftReroll.addEventListener('click', () => state?.rerollDraft());
+draftCancel.addEventListener('click', () => state?.cancelDraft());
+endRetry.addEventListener('click', () => state?.retry());
+endMaps.addEventListener('click', showSelectScreen);
+endNext.addEventListener('click', () => {
+  if (!state) return;
+  const idx = MAPS.findIndex((m) => m.id === state!.map.id);
+  const next = MAPS[idx + 1];
+  if (next) startMap(next);
+});
 
 function costRewardText(costOrReward: { steps?: number; keys?: number; gems?: number }, sign: '' | '-'): string {
   const parts: string[] = [];
@@ -80,11 +156,11 @@ function costRewardText(costOrReward: { steps?: number; keys?: number; gems?: nu
 }
 
 function render() {
-  hudDay.textContent = `Gün ${state.day}`;
+  if (!state) return;
+  hudAttempt.textContent = `Deneme ${state.attempt}`;
   hudSteps.textContent = String(state.steps);
   hudKeys.textContent = String(state.keys);
   hudGems.textContent = String(state.gems);
-  hudBest.textContent = String(state.bestRooms);
 
   const expandable = state.status === 'playing' ? state.getExpandableCells().length : 0;
   hint.textContent =
@@ -114,7 +190,7 @@ function render() {
         </div>
         ${def.requiresKey && state.keys < 1 ? '<div class="locked">🔒 Anahtar gerekli</div>' : ''}
       `;
-      card.addEventListener('click', () => state.pickRoom(def.id));
+      card.addEventListener('click', () => state?.pickRoom(def.id));
       draftCards.appendChild(card);
     }
     draftReroll.disabled = state.gems < 1;
@@ -124,12 +200,15 @@ function render() {
 
   if (state.status !== 'playing') {
     endOverlay.classList.remove('hidden');
-    endTitle.textContent = state.status === 'won' ? '🎉 Kemer Odası\'na ulaştın!' : '⌛ Adımların bitti';
+    endTitle.textContent = state.status === 'won' ? `🎉 ${state.map.name} tamamlandı!` : '⌛ Adımların bitti';
     endStats.textContent = `${state.roomsExplored} oda keşfettin · ${state.gems} mücevher topladın · En iyi: ${state.bestRooms} oda`;
+
+    const idx = MAPS.findIndex((m) => m.id === state!.map.id);
+    const hasNext = state.status === 'won' && idx >= 0 && idx < MAPS.length - 1;
+    endNext.classList.toggle('hidden', !hasNext);
   } else {
     endOverlay.classList.add('hidden');
   }
 }
 
-state.on('changed', render);
-render();
+showSelectScreen();

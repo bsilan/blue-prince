@@ -1,43 +1,57 @@
 import { DIRS, type Cell, type PlacedRoom, type RoomDef } from './types';
 import { drawDraftOptions, getRoomDef } from './rooms';
 import { EventEmitter } from './EventEmitter';
+import type { MapDef } from './maps';
+import { recordAttempt, getMapProgress } from './progress';
 
-export const COLS = 5;
-export const ROWS = 6;
 export const WIN_ROW = 0;
-export const ENTRANCE_ROW = ROWS - 1;
-export const ENTRANCE_COL = Math.floor(COLS / 2);
-export const START_STEPS = 10;
-
-const BEST_KEY = 'bp_best_rooms';
 
 export type GameStatus = 'playing' | 'won' | 'lost';
 
 export class GameState extends EventEmitter {
+  map: MapDef;
+  rows: number;
+  cols: number;
+  entranceRow: number;
+  entranceCol: number;
+
   cells: (PlacedRoom | null)[][] = [];
-  steps = START_STEPS;
+  steps = 0;
   keys = 0;
   gems = 0;
   roomsExplored = 0;
-  day = 1;
+  attempt = 1;
   status: GameStatus = 'playing';
   draftCell: Cell | null = null;
   draftOptions: RoomDef[] | null = null;
-  bestRooms = Number(localStorage.getItem(BEST_KEY) ?? 0);
+  lastPlacedCell: Cell | null = null;
+  bestRooms = 0;
 
-  constructor() {
+  constructor(map: MapDef) {
     super();
+    this.map = map;
+    this.rows = map.rows;
+    this.cols = map.cols;
+    this.entranceRow = map.rows - 1;
+    this.entranceCol = Math.floor(map.cols / 2);
+    this.bestRooms = getMapProgress(map.id).bestRooms;
+    this.steps = map.startSteps;
     this.setupGrid();
   }
 
   private setupGrid() {
-    this.cells = Array.from({ length: ROWS }, () => Array<PlacedRoom | null>(COLS).fill(null));
-    this.cells[ENTRANCE_ROW][ENTRANCE_COL] = { defId: 'entrance', row: ENTRANCE_ROW, col: ENTRANCE_COL };
+    this.cells = Array.from({ length: this.rows }, () => Array<PlacedRoom | null>(this.cols).fill(null));
+    this.cells[this.entranceRow][this.entranceCol] = {
+      defId: 'entrance',
+      row: this.entranceRow,
+      col: this.entranceCol,
+    };
+    this.lastPlacedCell = { row: this.entranceRow, col: this.entranceCol };
   }
 
-  startNewDay() {
-    this.day += 1;
-    this.steps = START_STEPS;
+  retry() {
+    this.attempt += 1;
+    this.steps = this.map.startSteps;
     this.keys = 0;
     this.gems = 0;
     this.roomsExplored = 0;
@@ -49,7 +63,7 @@ export class GameState extends EventEmitter {
   }
 
   inBounds(row: number, col: number) {
-    return row >= 0 && row < ROWS && col >= 0 && col < COLS;
+    return row >= 0 && row < this.rows && col >= 0 && col < this.cols;
   }
 
   isExpandable(row: number, col: number): boolean {
@@ -69,8 +83,8 @@ export class GameState extends EventEmitter {
 
   getExpandableCells(): Cell[] {
     const out: Cell[] = [];
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
         if (this.isExpandable(r, c)) out.push({ row: r, col: c });
       }
     }
@@ -122,24 +136,23 @@ export class GameState extends EventEmitter {
 
     this.cells[row][col] = { defId: def.id, row, col };
     this.roomsExplored += 1;
+    this.lastPlacedCell = { row, col };
     this.draftCell = null;
     this.draftOptions = null;
 
     if (def.isGoal) {
       this.status = 'won';
-      this.updateBest();
+      this.finishAttempt();
     } else if (this.steps <= 0 || this.getExpandableCells().length === 0) {
       this.status = 'lost';
-      this.updateBest();
+      this.finishAttempt();
     }
 
     this.emit('changed');
   }
 
-  private updateBest() {
-    if (this.roomsExplored > this.bestRooms) {
-      this.bestRooms = this.roomsExplored;
-      localStorage.setItem(BEST_KEY, String(this.bestRooms));
-    }
+  private finishAttempt() {
+    recordAttempt(this.map.id, this.roomsExplored, this.status === 'won');
+    this.bestRooms = Math.max(this.bestRooms, this.roomsExplored);
   }
 }
